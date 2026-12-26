@@ -7,16 +7,20 @@
   var nav = document.getElementById('nav');
   if (nav) {
     var toggle = nav.querySelector('.nav-toggle');
-    if (toggle) {
-      toggle.addEventListener('click', function () {
-        var open = nav.classList.toggle('open');
+    var setMenu = function (open) {
+      nav.classList.toggle('open', open);
+      if (toggle) {
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        document.body.style.overflow = open ? 'hidden' : '';
-      });
-    }
+        toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      }
+      document.body.style.overflow = open ? 'hidden' : '';
+    };
+    if (toggle) toggle.addEventListener('click', function () { setMenu(!nav.classList.contains('open')); });
     nav.querySelectorAll('.nav-links a').forEach(function (a) {
-      a.addEventListener('click', function () { nav.classList.remove('open'); document.body.style.overflow = ''; });
+      a.addEventListener('click', function () { setMenu(false); });
     });
+    /* never leave the page locked if the phone is turned to a wide layout */
+    window.addEventListener('resize', function () { if (window.innerWidth > 760 && nav.classList.contains('open')) setMenu(false); });
     var onScroll = function () { nav.classList.toggle('solid', window.scrollY > 40); };
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
@@ -86,6 +90,32 @@
     window.addEventListener('resize', layout);
     if (reduced) paused = true, car.classList.add('paused');
     go(0);
+  });
+
+  /* ---------- on set reel: small player, deliberately without full screen ---------- */
+  document.querySelectorAll('[data-reel]').forEach(function (reel) {
+    var v = reel.querySelector('video'), idle = null;
+    v.removeAttribute('controls');
+    function add(html) { var t = document.createElement('template'); t.innerHTML = html; return reel.appendChild(t.content.firstChild); }
+    var play = add('<button type="button" class="reel-play" aria-label="Play reel"><svg class="i-play" viewBox="0 0 14 14"><path d="M3 1.5v11l9.5-5.5z"/></svg><svg class="i-pause" viewBox="0 0 14 14"><rect x="2" y="1" width="3.5" height="12" rx="1"/><rect x="8.5" y="1" width="3.5" height="12" rx="1"/></svg></button>');
+    var mute = add('<button type="button" class="reel-mute" aria-label="Mute"><svg class="i-sound" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM15 8.5v7a4 4 0 0 0 0-7z"/></svg><svg class="i-muted" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM21 9.4 19.6 8 17 10.6 14.4 8 13 9.4l2.6 2.6-2.6 2.6 1.4 1.4 2.6-2.6 2.6 2.6 1.4-1.4-2.6-2.6z"/></svg></button>');
+    var seek = add('<input class="reel-seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek" />');
+    function wake() {
+      reel.classList.remove('idle'); clearTimeout(idle);
+      idle = setTimeout(function () { reel.classList.add('idle'); }, 2200);
+    }
+    function flip() { if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause(); wake(); }
+    play.addEventListener('click', flip);
+    v.addEventListener('click', flip);
+    mute.addEventListener('click', function () { v.muted = !v.muted; wake(); });
+    seek.addEventListener('input', function () { if (v.duration) v.currentTime = v.duration * seek.value / 100; wake(); });
+    reel.addEventListener('pointermove', wake);
+    v.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    v.addEventListener('play', function () { reel.classList.add('started', 'playing'); play.setAttribute('aria-label', 'Pause reel'); });
+    v.addEventListener('pause', function () { reel.classList.remove('playing'); play.setAttribute('aria-label', 'Play reel'); });
+    v.addEventListener('timeupdate', function () { if (v.duration) seek.value = v.currentTime / v.duration * 100; });
+    v.addEventListener('volumechange', function () { reel.classList.toggle('muted', v.muted); mute.setAttribute('aria-label', v.muted ? 'Unmute' : 'Mute'); });
+    v.addEventListener('ended', function () { reel.classList.remove('started'); v.load(); });
   });
 
   /* ---------- open-up project cards ---------- */
